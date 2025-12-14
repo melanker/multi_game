@@ -7,6 +7,57 @@ const generateQuestion = (selectedMultipliers) => {
   return { num1: multiplier, num2, answer: multiplier * num2 }
 }
 
+// Sound effects using Web Audio API
+const playFartSound = () => {
+  const audioContext = new (window.AudioContext || window.webkitAudioContext)()
+  const oscillator = audioContext.createOscillator()
+  const gainNode = audioContext.createGain()
+  
+  oscillator.connect(gainNode)
+  gainNode.connect(audioContext.destination)
+  
+  oscillator.type = 'sawtooth'
+  oscillator.frequency.setValueAtTime(80, audioContext.currentTime)
+  oscillator.frequency.exponentialRampToValueAtTime(40, audioContext.currentTime + 0.3)
+  
+  gainNode.gain.setValueAtTime(0.3, audioContext.currentTime)
+  gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4)
+  
+  oscillator.start(audioContext.currentTime)
+  oscillator.stop(audioContext.currentTime + 0.4)
+}
+
+const playWrongSound = () => {
+  const audioContext = new (window.AudioContext || window.webkitAudioContext)()
+  
+  // First "uh"
+  const osc1 = audioContext.createOscillator()
+  const gain1 = audioContext.createGain()
+  osc1.connect(gain1)
+  gain1.connect(audioContext.destination)
+  osc1.type = 'sine'
+  osc1.frequency.setValueAtTime(300, audioContext.currentTime)
+  osc1.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.15)
+  gain1.gain.setValueAtTime(0.3, audioContext.currentTime)
+  gain1.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2)
+  osc1.start(audioContext.currentTime)
+  osc1.stop(audioContext.currentTime + 0.2)
+  
+  // Second "oh"
+  const osc2 = audioContext.createOscillator()
+  const gain2 = audioContext.createGain()
+  osc2.connect(gain2)
+  gain2.connect(audioContext.destination)
+  osc2.type = 'sine'
+  osc2.frequency.setValueAtTime(250, audioContext.currentTime + 0.25)
+  osc2.frequency.exponentialRampToValueAtTime(150, audioContext.currentTime + 0.45)
+  gain2.gain.setValueAtTime(0.01, audioContext.currentTime)
+  gain2.gain.setValueAtTime(0.3, audioContext.currentTime + 0.25)
+  gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5)
+  osc2.start(audioContext.currentTime + 0.25)
+  osc2.stop(audioContext.currentTime + 0.5)
+}
+
 // Fun emojis for decoration
 const decorativeEmojis = ['🌟', '🎈', '🎨', '🚀', '🦄', '🌈', '🎪', '🎠', '🍭', '🎁']
 
@@ -92,6 +143,7 @@ function App() {
     
     if (numAnswer === question.answer) {
       // Correct!
+      playFartSound()
       setFeedback('correct')
       setScore(s => s + 1)
       setTotalQuestions(t => t + 1)
@@ -108,6 +160,7 @@ function App() {
       }, 1500)
     } else {
       // Wrong
+      playWrongSound()
       const newTries = triesLeft - 1
       setTriesLeft(newTries)
       
