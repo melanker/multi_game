@@ -148,7 +148,7 @@ function App() {
       setScore(s => s + 1)
       setTotalQuestions(t => t + 1)
       setShowConfetti(true)
-      setTimeout(() => setShowConfetti(false), 1000)
+      setTimeout(() => setShowConfetti(false), 1500)
       
       // Next question after delay
       setTimeout(() => {
@@ -336,6 +336,14 @@ function App() {
                       {['🎉', '⭐', '🌟', '✨', '🎊'][i % 5]}
                     </div>
                   ))}
+                  {/* Rotating success image */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <img 
+                      src="./yael_nose.png" 
+                      alt="Success!" 
+                      className="w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 object-contain animate-spin-zoom"
+                    />
+                  </div>
                 </div>
               )}
 
