@@ -1,10 +1,58 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 
-// Generate new question based on selected multipliers
-const generateQuestion = (selectedMultipliers) => {
-  const multiplier = selectedMultipliers[Math.floor(Math.random() * selectedMultipliers.length)]
-  const num2 = Math.floor(Math.random() * 11) // 0-10
-  return { num1: multiplier, num2, answer: multiplier * num2 }
+// 100 level icons - progression from beginner to master
+const levelIcons = [
+  '🌱', '🌿', '🍀', '🌸', '🌺', '🌻', '🌼', '🌷', '🌹', '💐',
+  '🐛', '🐌', '🐝', '🦋', '🐞', '🐜', '🦗', '🕷️', '🦂', '🐢',
+  '🐟', '🐠', '🐡', '🦈', '🐙', '🦑', '🦐', '🦀', '🐳', '🐋',
+  '🐤', '🐥', '🐣', '🐔', '🦆', '🦅', '🦉', '🦜', '🦚', '🦩',
+  '🐱', '🐶', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🦁',
+  '🐯', '🐮', '🐷', '🐸', '🐵', '🦄', '🐴', '🦓', '🦒', '🐘',
+  '⭐', '🌟', '✨', '💫', '🔥', '💎', '💍', '👑', '🏆', '🎖️',
+  '🎯', '🎪', '🎨', '🎭', '🎬', '🎤', '🎧', '🎹', '🎸', '🎺',
+  '🚀', '🛸', '🌙', '⭐', '🌍', '🪐', '☄️', '🌌', '👽', '🤖',
+  '🧙', '🧚', '🧜', '🧝', '🦸', '🦹', '👸', '🤴', '🎅', '👼'
+]
+
+// Generate all possible questions for selected multipliers and mode
+const generateQuestionPool = (selectedMultipliers, gameMode) => {
+  const questions = []
+  
+  selectedMultipliers.forEach(multiplier => {
+    for (let i = 0; i <= 10; i++) {
+      if (gameMode === 'multiply' || gameMode === 'both') {
+        questions.push({
+          num1: multiplier,
+          num2: i,
+          answer: multiplier * i,
+          type: 'multiply',
+          operator: '×'
+        })
+      }
+      if ((gameMode === 'divide' || gameMode === 'both') && multiplier !== 0) {
+        // Division: (multiplier * i) ÷ multiplier = i
+        questions.push({
+          num1: multiplier * i,
+          num2: multiplier,
+          answer: i,
+          type: 'divide',
+          operator: '÷'
+        })
+      }
+    }
+  })
+  
+  // Shuffle the questions
+  return shuffleArray([...questions])
+}
+
+// Fisher-Yates shuffle
+const shuffleArray = (array) => {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]]
+  }
+  return array
 }
 
 // Sound effects using Web Audio API
@@ -30,7 +78,6 @@ const playFartSound = () => {
 const playWrongSound = () => {
   const audioContext = new (window.AudioContext || window.webkitAudioContext)()
   
-  // First "uh"
   const osc1 = audioContext.createOscillator()
   const gain1 = audioContext.createGain()
   osc1.connect(gain1)
@@ -43,7 +90,6 @@ const playWrongSound = () => {
   osc1.start(audioContext.currentTime)
   osc1.stop(audioContext.currentTime + 0.2)
   
-  // Second "oh"
   const osc2 = audioContext.createOscillator()
   const gain2 = audioContext.createGain()
   osc2.connect(gain2)
@@ -58,23 +104,64 @@ const playWrongSound = () => {
   osc2.stop(audioContext.currentTime + 0.5)
 }
 
-// Fun emojis for decoration
 const decorativeEmojis = ['🌟', '🎈', '🎨', '🚀', '🦄', '🌈', '🎪', '🎠', '🍭', '🎁']
+
+// Success images
+const successImages = ['./yael_nose.png', './eyal.png']
 
 function App() {
   const [selectedMultipliers, setSelectedMultipliers] = useState([])
-  const [gameState, setGameState] = useState('select') // 'select', 'playing'
+  const [gameMode, setGameMode] = useState('multiply') // 'multiply', 'divide', 'both'
+  const [gameState, setGameState] = useState('select')
+  const [questionPool, setQuestionPool] = useState([])
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [question, setQuestion] = useState(null)
   const [userAnswer, setUserAnswer] = useState('')
   const [score, setScore] = useState(0)
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [triesLeft, setTriesLeft] = useState(3)
-  const [feedback, setFeedback] = useState(null) // 'correct', 'wrong', 'failed'
+  const [feedback, setFeedback] = useState(null)
   const [timer, setTimer] = useState(0)
   const [showConfetti, setShowConfetti] = useState(false)
+  const [correctCount, setCorrectCount] = useState(0) // For alternating images
+  const [correctAnswers, setCorrectAnswers] = useState(0) // For success percentage
   const inputRef = useRef(null)
 
   const isPlaying = gameState === 'playing'
+
+  // Calculate points multiplier based on selected multipliers count
+  const getPointsMultiplier = () => {
+    // 1 multiplier = 1 point, up to 10 for all 11 multipliers
+    return Math.min(selectedMultipliers.length, 10)
+  }
+
+  // Calculate points for a correct answer
+  const calculatePoints = (questionType) => {
+    let points = getPointsMultiplier()
+    if (questionType === 'divide') {
+      points *= 2 // Division gives 2x points
+    }
+    return points
+  }
+
+  // Get current level (every 200 points = new level)
+  const getLevel = () => {
+    return Math.min(Math.floor(score / 200), 99)
+  }
+
+  // Get next question from pool
+  const getNextQuestion = useCallback(() => {
+    if (questionPool.length === 0) return null
+    
+    let nextIndex = currentQuestionIndex + 1
+    if (nextIndex >= questionPool.length) {
+      // Reshuffle and start over
+      setQuestionPool(shuffleArray([...questionPool]))
+      nextIndex = 0
+    }
+    setCurrentQuestionIndex(nextIndex)
+    return questionPool[nextIndex]
+  }, [questionPool, currentQuestionIndex])
 
   // Timer effect
   useEffect(() => {
@@ -87,14 +174,12 @@ function App() {
     return () => clearInterval(interval)
   }, [isPlaying])
 
-  // Format timer
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60)
     const secs = seconds % 60
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
   }
 
-  // Toggle multiplier selection
   const toggleMultiplier = (num) => {
     setSelectedMultipliers(prev => 
       prev.includes(num) 
@@ -103,74 +188,82 @@ function App() {
     )
   }
 
-  // Select all multipliers
   const selectAll = () => {
     setSelectedMultipliers([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   }
 
-  // Clear all multipliers
   const clearAll = () => {
     setSelectedMultipliers([])
   }
 
-  // Start game
   const startGame = () => {
     if (selectedMultipliers.length === 0) return
+    
+    const pool = generateQuestionPool(selectedMultipliers, gameMode)
+    setQuestionPool(pool)
+    setCurrentQuestionIndex(0)
+    setQuestion(pool[0])
+    
     setGameState('playing')
     setScore(0)
     setTotalQuestions(0)
     setTimer(0)
-    setQuestion(generateQuestion(selectedMultipliers))
     setTriesLeft(3)
     setFeedback(null)
     setUserAnswer('')
+    setCorrectCount(0)
+    setCorrectAnswers(0)
     setTimeout(() => inputRef.current?.focus(), 100)
   }
 
-  // End game and go back to selection
   const endGame = () => {
     setGameState('select')
     setQuestion(null)
+    setQuestionPool([])
   }
 
-  // Handle answer submission
   const handleSubmit = useCallback((e) => {
     e?.preventDefault()
     
-    if (!isPlaying || userAnswer === '') return
+    if (!isPlaying || userAnswer === '' || !question) return
 
     const numAnswer = parseInt(userAnswer, 10)
     
     if (numAnswer === question.answer) {
-      // Correct!
       playFartSound()
       setFeedback('correct')
-      setScore(s => s + 1)
+      const points = calculatePoints(question.type)
+      setScore(s => s + points)
       setTotalQuestions(t => t + 1)
+      setCorrectAnswers(c => c + 1)
       setShowConfetti(true)
+      setCorrectCount(c => c + 1)
       setTimeout(() => setShowConfetti(false), 1500)
       
-      // Next question after delay
       setTimeout(() => {
-        setQuestion(generateQuestion(selectedMultipliers))
+        const nextQ = getNextQuestion()
+        if (nextQ) {
+          setQuestion(nextQ)
+        }
         setTriesLeft(3)
         setFeedback(null)
         setUserAnswer('')
         inputRef.current?.focus()
       }, 1500)
     } else {
-      // Wrong
       playWrongSound()
       const newTries = triesLeft - 1
       setTriesLeft(newTries)
       
       if (newTries === 0) {
-        // Failed all tries
         setFeedback('failed')
         setTotalQuestions(t => t + 1)
         
         setTimeout(() => {
-          setQuestion(generateQuestion(selectedMultipliers))
+          const nextQ = getNextQuestion()
+          if (nextQ) {
+            setQuestion(nextQ)
+          }
           setTriesLeft(3)
           setFeedback(null)
           setUserAnswer('')
@@ -185,14 +278,16 @@ function App() {
         }, 1000)
       }
     }
-  }, [isPlaying, userAnswer, question?.answer, triesLeft, selectedMultipliers])
+  }, [isPlaying, userAnswer, question, triesLeft, getNextQuestion, selectedMultipliers.length, gameMode])
 
-  // Keyboard enter to submit
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
       handleSubmit(e)
     }
   }
+
+  const currentLevel = getLevel()
+  const pointsMultiplier = getPointsMultiplier()
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-400 via-pink-400 to-orange-300 relative overflow-hidden">
@@ -224,6 +319,10 @@ function App() {
             </div>
             <div className="flex items-center gap-3 sm:gap-4">
               <div className="text-center">
+                <div className="text-xs sm:text-sm text-gray-500">רמה {currentLevel + 1}</div>
+                <div className="text-2xl sm:text-3xl">{levelIcons[currentLevel]}</div>
+              </div>
+              <div className="text-center">
                 <div className="text-xs sm:text-sm text-gray-500">ניקוד</div>
                 <div className="text-2xl sm:text-3xl font-black text-green-500">{score}</div>
               </div>
@@ -235,13 +334,51 @@ function App() {
           </div>
         </div>
 
-        {/* Multiplier selection screen */}
+        {/* Selection screen */}
         {gameState === 'select' && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-8 md:p-12 text-center w-full max-w-2xl animate-bounce-in mx-2">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-8 md:p-12 text-center w-full max-w-2xl animate-bounce-in mx-2 max-h-[85vh] overflow-y-auto">
             <div className="text-5xl sm:text-6xl mb-3 sm:mb-4">🧮</div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600 mb-3 sm:mb-4">
-              משחק הכפל!
+              משחק החשבון!
             </h1>
+            
+            {/* Game mode selection */}
+            <div className="mb-4 sm:mb-6">
+              <p className="text-lg sm:text-xl text-gray-600 mb-3">בחרו סוג תרגיל:</p>
+              <div className="flex justify-center gap-2 sm:gap-3 flex-wrap">
+                <button
+                  onClick={() => setGameMode('multiply')}
+                  className={`py-2 px-4 sm:px-6 rounded-xl font-bold transition-all ${
+                    gameMode === 'multiply'
+                      ? 'bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-lg'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  ✖️ כפל
+                </button>
+                <button
+                  onClick={() => setGameMode('divide')}
+                  className={`py-2 px-4 sm:px-6 rounded-xl font-bold transition-all ${
+                    gameMode === 'divide'
+                      ? 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-lg'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  ➗ חילוק (×2 נקודות!)
+                </button>
+                <button
+                  onClick={() => setGameMode('both')}
+                  className={`py-2 px-4 sm:px-6 rounded-xl font-bold transition-all ${
+                    gameMode === 'both'
+                      ? 'bg-gradient-to-br from-green-500 to-emerald-500 text-white shadow-lg'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  🔀 שניהם
+                </button>
+              </div>
+            </div>
+
             <p className="text-lg sm:text-xl text-gray-600 mb-4 sm:mb-6">
               בחרו אילו מכפילים לתרגל:
             </p>
@@ -279,6 +416,21 @@ function App() {
               </button>
             </div>
 
+            {/* Points info */}
+            {selectedMultipliers.length > 0 && (
+              <div className="bg-green-50 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-4 sm:mb-6">
+                <div className="text-sm sm:text-base text-green-700">
+                  <span className="font-bold">💰 נקודות לתשובה נכונה: </span>
+                  <span className="text-xl font-black text-green-600">
+                    {pointsMultiplier}{gameMode !== 'multiply' ? ` (חילוק: ${pointsMultiplier * 2})` : ''}
+                  </span>
+                </div>
+                <div className="text-xs text-green-600 mt-1">
+                  ככל שבוחרים יותר כפולות, מקבלים יותר נקודות!
+                </div>
+              </div>
+            )}
+
             {/* Selected multipliers display */}
             {selectedMultipliers.length > 0 && (
               <div className="bg-purple-50 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-4 sm:mb-6">
@@ -297,7 +449,9 @@ function App() {
               <div className="text-base sm:text-lg font-bold text-yellow-800 mb-2">📋 חוקי המשחק:</div>
               <ul className="text-yellow-700 space-y-1 text-sm sm:text-base">
                 <li>✨ יש לכם 3 ניסיונות לכל שאלה</li>
-                <li>🏆 על כל תשובה נכונה מקבלים נקודה</li>
+                <li>🏆 כל 200 נקודות = רמה חדשה (100 רמות!)</li>
+                <li>➗ תרגילי חילוק נותנים פי 2 נקודות</li>
+                <li>📊 יותר כפולות = יותר נקודות (עד 10)</li>
                 <li>💪 תנו את הכל!</li>
               </ul>
             </div>
@@ -336,16 +490,27 @@ function App() {
                       {['🎉', '⭐', '🌟', '✨', '🎊'][i % 5]}
                     </div>
                   ))}
-                  {/* Rotating success image */}
+                  {/* Rotating success image - alternates between images */}
                   <div className="absolute inset-0 flex items-center justify-center">
                     <img 
-                      src="./yael_nose.png" 
+                      src={successImages[Math.max(0, correctCount - 1) % 2]} 
                       alt="Success!" 
                       className="w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 object-contain animate-spin-zoom"
                     />
                   </div>
                 </div>
               )}
+
+              {/* Question type indicator */}
+              <div className="mb-2">
+                <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                  question.type === 'divide' 
+                    ? 'bg-blue-100 text-blue-600' 
+                    : 'bg-purple-100 text-purple-600'
+                }`}>
+                  {question.type === 'divide' ? '➗ חילוק (×2 נקודות!)' : '✖️ כפל'}
+                </span>
+              </div>
 
               {/* Tries indicator */}
               <div className="flex justify-center gap-1.5 sm:gap-2 mb-4 sm:mb-6">
@@ -365,12 +530,14 @@ function App() {
               </div>
 
               {/* Question display */}
-              <div className="mb-6 sm:mb-8">
+              <div className="mb-6 sm:mb-8" dir="ltr">
                 <div className="flex items-center justify-center gap-2 sm:gap-4 md:gap-6 text-4xl sm:text-5xl md:text-7xl font-black">
                   <span className="text-purple-600 bg-purple-100 px-3 sm:px-4 py-1 sm:py-2 rounded-xl sm:rounded-2xl">
                     {question.num1}
                   </span>
-                  <span className="text-pink-500">×</span>
+                  <span className={question.type === 'divide' ? 'text-blue-500' : 'text-pink-500'}>
+                    {question.operator}
+                  </span>
                   <span className="text-blue-600 bg-blue-100 px-3 sm:px-4 py-1 sm:py-2 rounded-xl sm:rounded-2xl">
                     {question.num2}
                   </span>
@@ -413,7 +580,7 @@ function App() {
                     : 'bg-red-100 text-red-600'
                 }`}>
                   {feedback === 'correct' && (
-                    <span>🎉 מעולה! תשובה נכונה!</span>
+                    <span>🎉 מעולה! +{calculatePoints(question.type)} נקודות!</span>
                   )}
                   {feedback === 'wrong' && (
                     <span>😅 לא נכון, נסו שוב!</span>
@@ -431,14 +598,13 @@ function App() {
             {/* Stats bar */}
             <div className="mt-4 sm:mt-6 bg-white/80 backdrop-blur-sm rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-around items-center">
               <div className="text-center">
-                <div className="text-3xl sm:text-4xl mb-1">
-                  {score === 0 ? '🌱' : score < 5 ? '🌿' : score < 10 ? '🌳' : '🏆'}
-                </div>
-                <div className="text-xs sm:text-sm text-gray-600">רמה</div>
+                <div className="text-3xl sm:text-4xl mb-1">{levelIcons[currentLevel]}</div>
+                <div className="text-xs sm:text-sm text-gray-600">רמה {currentLevel + 1}/100</div>
+                <div className="text-xs text-gray-400">{200 - (score % 200)} לרמה הבאה</div>
               </div>
               <div className="text-center">
                 <div className="text-xl sm:text-2xl font-bold text-purple-600">
-                  {totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0}%
+                  {totalQuestions > 0 ? Math.round((correctAnswers / totalQuestions) * 100) : 0}%
                 </div>
                 <div className="text-xs sm:text-sm text-gray-600">אחוז הצלחה</div>
               </div>
@@ -455,7 +621,7 @@ function App() {
         {/* Footer */}
         <div className="mt-8 text-white/80 text-center">
           <div className="text-2xl mb-2">
-            {['🌟', '🎯', '📚', '🧠', '💫'][Math.floor(timer / 10) % 5]}
+            {levelIcons[currentLevel]}
           </div>
           <p className="text-sm">תרגול עושה מושלם! 💪</p>
         </div>
