@@ -109,6 +109,9 @@ const decorativeEmojis = ['🌟', '🎈', '🎨', '🚀', '🦄', '🌈', '🎪'
 // Success images
 const successImages = ['./yael_nose.png', './eyal.png']
 
+// LocalStorage keys
+const STORAGE_KEY = 'multiGameProgress'
+
 function App() {
   const [selectedMultipliers, setSelectedMultipliers] = useState([])
   const [gameMode, setGameMode] = useState('multiply') // 'multiply', 'divide', 'both'
@@ -117,7 +120,30 @@ function App() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [question, setQuestion] = useState(null)
   const [userAnswer, setUserAnswer] = useState('')
-  const [score, setScore] = useState(0)
+  const [score, setScore] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved) {
+        const data = JSON.parse(saved)
+        return data.score || 0
+      }
+    } catch (e) {
+      console.warn('Failed to load score from localStorage:', e)
+    }
+    return 0
+  })
+  const [bestScore, setBestScore] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved) {
+        const data = JSON.parse(saved)
+        return data.bestScore || 0
+      }
+    } catch (e) {
+      console.warn('Failed to load bestScore from localStorage:', e)
+    }
+    return 0
+  })
   const [totalQuestions, setTotalQuestions] = useState(0)
   const [triesLeft, setTriesLeft] = useState(3)
   const [feedback, setFeedback] = useState(null)
@@ -126,6 +152,28 @@ function App() {
   const [correctCount, setCorrectCount] = useState(0) // For alternating images
   const [correctAnswers, setCorrectAnswers] = useState(0) // For success percentage
   const inputRef = useRef(null)
+
+  // Save progress to localStorage whenever score changes
+  useEffect(() => {
+    setBestScore(prev => {
+      const newBest = Math.max(score, prev)
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        score,
+        bestScore: newBest,
+        lastPlayed: new Date().toISOString()
+      }))
+      return newBest
+    })
+  }, [score])
+
+  // Clear progress
+  const clearProgress = () => {
+    if (window.confirm('האם אתה בטוח שברצונך למחוק את כל ההתקדמות?')) {
+      localStorage.removeItem(STORAGE_KEY)
+      setScore(0)
+      setBestScore(0)
+    }
+  }
 
   const isPlaying = gameState === 'playing'
 
@@ -154,13 +202,16 @@ function App() {
     if (questionPool.length === 0) return null
     
     let nextIndex = currentQuestionIndex + 1
+    let pool = questionPool
+    
     if (nextIndex >= questionPool.length) {
       // Reshuffle and start over
-      setQuestionPool(shuffleArray([...questionPool]))
+      pool = shuffleArray([...questionPool])
+      setQuestionPool(pool)
       nextIndex = 0
     }
     setCurrentQuestionIndex(nextIndex)
-    return questionPool[nextIndex]
+    return pool[nextIndex]
   }, [questionPool, currentQuestionIndex])
 
   // Timer effect
@@ -466,6 +517,21 @@ function App() {
             >
               🚀 התחל לשחק!
             </button>
+
+            {/* Progress info and clear button */}
+            {(score > 0 || bestScore > 0) && (
+              <div className="mt-6 bg-gray-50 rounded-xl p-4">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-gray-600 text-sm">🏆 שיא: <span className="font-bold text-purple-600">{bestScore}</span> נקודות (רמה {Math.min(Math.floor(bestScore / 200), 99) + 1})</span>
+                </div>
+                <button
+                  onClick={clearProgress}
+                  className="text-red-500 text-sm hover:text-red-700 hover:underline transition-colors"
+                >
+                  🗑️ מחק התקדמות
+                </button>
+              </div>
+            )}
           </div>
         )}
 
