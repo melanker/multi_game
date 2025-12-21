@@ -256,7 +256,7 @@ function App() {
     setQuestion(pool[0])
     
     setGameState('playing')
-    setScore(0)
+    // Score is preserved - not reset here
     setTotalQuestions(0)
     setTimer(0)
     setTriesLeft(3)
@@ -521,15 +521,24 @@ function App() {
             {/* Progress info and clear button */}
             {(score > 0 || bestScore > 0) && (
               <div className="mt-6 bg-gray-50 rounded-xl p-4">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-gray-600 text-sm">🏆 שיא: <span className="font-bold text-purple-600">{bestScore}</span> נקודות (רמה {Math.min(Math.floor(bestScore / 200), 99) + 1})</span>
+                <div className="flex flex-col gap-2 text-right">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-600 text-sm">
+                      📊 ניקוד נוכחי: <span className="font-bold text-green-600">{score}</span> (רמה {Math.min(Math.floor(score / 200), 99) + 1})
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <button
+                      onClick={clearProgress}
+                      className="text-red-500 text-xs hover:text-red-700 hover:underline transition-colors"
+                    >
+                      🗑️ איפוס
+                    </button>
+                    <span className="text-gray-600 text-sm">
+                      🏆 שיא אישי: <span className="font-bold text-purple-600">{bestScore}</span> (רמה {Math.min(Math.floor(bestScore / 200), 99) + 1})
+                    </span>
+                  </div>
                 </div>
-                <button
-                  onClick={clearProgress}
-                  className="text-red-500 text-sm hover:text-red-700 hover:underline transition-colors"
-                >
-                  🗑️ מחק התקדמות
-                </button>
               </div>
             )}
           </div>
